@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>GUIMETRA — ERP léger (Local) — Dashboard Pro</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://kit.fontawesome.com/4f6b1f1d8b.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <style>
+    :root{--primary:#0b63a5;--accent:#e63946;--bg:#f7fafc;--muted:#6b7280}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Arial,Helvetica,sans-serif;background:var(--bg);color:#0f172a;margin:0}
+    header{background:linear-gradient(90deg,var(--primary),#0a597a);color:#fff;padding:18px 20px;display:flex;align-items:center;gap:12px;justify-content:space-between}
+    .brand{font-weight:800;font-size:20px;letter-spacing:0.6px}
+    .brand small{color:var(--accent);font-weight:800;margin-left:8px}
+    nav{padding:14px;background:#fff;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 14px rgba(10,20,30,0.03)}
+    .nav-btn{background:transparent;border:1px solid transparent;padding:8px 12px;border-radius:8px;cursor:pointer;color:var(--primary);font-weight:600}
+    .nav-btn.active{background:linear-gradient(90deg,#e7f1fb, #dff0fb);border-color:rgba(11,99,165,0.12)}
+    main{padding:18px;max-width:1200px;margin:18px auto}
+    .card-ghost{background:#fff;border-radius:12px;padding:16px;box-shadow:0 8px 30px rgba(12,20,30,0.06)}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    .fade-in{animation:fadeIn .36s ease both}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    .metric{padding:18px;border-radius:12px;background:linear-gradient(180deg,#fff,#fbfdff);box-shadow:0 6px 18px rgba(10,20,30,0.04);display:flex;justify-content:space-between;align-items:center}
+    .metric h3{margin:0}
+    .muted{color:var(--muted)}
+    table.data{width:100%;border-collapse:collapse}
+    table.data th, table.data td{padding:10px;border-bottom:1px solid #f1f5f9}
+    .btn-accent{background:var(--accent);color:#fff;border:none}
+    .small-muted{font-size:13px;color:var(--muted)}
+    /* responsive */
+    @media(max-width:900px){ .grid-3{grid-template-columns:1fr} nav{overflow:auto} header{flex-direction:column;align-items:flex-start;gap:8px} }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">GUIMETRA <small>CONSTRUCTION</small></div>
+      <div class="small-muted">ERP léger — Stock, Devis, Conversion</div>
+    </div>
+    <div class="text-end small-muted">
+      Local mode • Sauvegarde → navigateur (localStorage)
+    </div>
+  </header>
+
+  <nav>
+    <button class="nav-btn active" data-target="dashboard">Tableau de bord</button>
+    <button class="nav-btn" data-target="produits">Produits</button>
+    <button class="nav-btn" data-target="clients">Clients</button>
+    <button class="nav-btn" data-target="devis">Devis</button>
+    <button class="nav-btn" data-target="m2">Calcul M²</button>
+    <button class="nav-btn" data-target="convertisseur">Convertisseur</button>
+    <button class="nav-btn" data-target="exports">Sauvegarde / Export</button>
+  </nav>
+
+  <main>
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="card-ghost fade-in">
+      <div class="grid-3 mb-3">
+        <div class="metric">
+          <div>
+            <div class="muted">Produits</div>
+            <h3 id="stat_prod">0</h3>
+          </div>
+          <div><i class="fa fa-box fa-2x" style="color:var(--primary)"></i></div>
+        </div>
+
+        <div class="metric">
+          <div>
+            <div class="muted">Clients</div>
+            <h3 id="stat_clients">0</h3>
+          </div>
+          <div><i class="fa fa-users fa-2x" style="color:#2d6a4f"></i></div>
+        </div>
+
+        <div class="metric">
+          <div>
+            <div class="muted">Devis (total GNF)</div>
+            <h3 id="stat_devis">0</h3>
+          </div>
+          <div><i class="fa fa-file-invoice-dollar fa-2x" style="color:var(--accent)"></i></div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-3" style="flex-wrap:wrap">
+        <div style="flex:1" class="card-ghost p-3">
+          <h5>Chiffre d'affaires par mois (simulé)</h5>
+          <canvas id="chartCA" height="120"></canvas>
+        </div>
+        <div style="width:320px" class="card-ghost p-3">
+          <h5>Derniers logs</h5>
+          <div id="recentLogs" style="max-height:200px;overflow:auto" class="small-muted"></div>
+          <div class="mt-2"><button class="btn btn-sm btn-outline-secondary" onclick="clearLogs()">Vider logs</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRODUITS -->
+    <section id="produits" class="card-ghost mt-3" style="display:none">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5>Produits</h5>
+        <div>
+          <button class="btn btn-outline-secondary me-2" onclick="renderProducts()">Rafraîchir</button>
+          <button class="btn btn-primary" onclick="openProductModal()">+ Ajouter produit</button>
+        </div>
+      </div>
+
+      <div style="overflow:auto">
+        <table class="data">
+          <thead><tr><th>Nom</th><th>Type</th><th>Dimensions</th><th>Prix (GNF)</th><th>Qte</th><th></th></tr></thead>
+          <tbody id="tblProducts"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CLIENTS -->
+    <section id="clients" class="card-ghost mt-3" style="display:none">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5>Clients</h5>
+        <button class="btn btn-primary" onclick="openClientModal()">+ Ajouter client</button>
+      </div>
+      <div style="overflow:auto">
+        <table class="data"><thead><tr><th>Nom</th><th>Téléphone</th><th>Adresse</th><th></th></tr></thead><tbody id="tblClients"></tbody></table>
+      </div>
+    </section>
+
+    <!-- DEVIS -->
+    <section id="devis" class="card-ghost mt-3" style="display:none">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5>Générateur de devis</h5>
+        <div>
+          <button class="btn btn-outline-secondary me-2" onclick="addQuoteLine()">+ Ligne</button>
+          <button class="btn btn-primary" onclick="saveQuote()">Enregistrer Devis</button>
+          <button class="btn btn-success" onclick="previewPDF()">Télécharger PDF</button>
+        </div>
+      </div>
+
+      <div class="mb-2"><label class="small-muted">Client</label><select id="quote_client" class="form-select"></select></div>
+      <div id="quote_lines"></div>
+
+      <div class="card-ghost mt-3 p-3">
+        <h6>Aperçu</h6>
+        <div id="quote_preview_content" class="small-muted"></div>
+        <div class="mt-2">Total : <b id="quote_total">0</b> GNF</div>
+      </div>
+    </section>
+
+    <!-- M2 -->
+    <section id="m2" class="card-ghost mt-3" style="display:none">
+      <h5>Calcul M² → Nombre de feuilles</h5>
+      <div class="row g-2 mt-2">
+        <div class="col-md-6"><input id="m2_val" class="form-control" placeholder="Surface à couvrir (m²)"></div>
+        <div class="col-md-6"><input id="sheet_area" class="form-control" placeholder="Surface par feuille (m²)"></div>
+      </div>
+      <div class="mt-2"><button class="btn btn-accent" onclick="calcSheets()">Calculer</button></div>
+      <p id="m2_result" class="small-muted mt-2"></p>
+    </section>
+
+    <!-- Convertisseur -->
+    <section id="convertisseur" class="card-ghost mt-3" style="display:none">
+      <h5>Convertisseur de devises</h5>
+      <div class="row g-2 align-items-end">
+        <div class="col-md-4"><input id="conv_amount" class="form-control" placeholder="Montant"></div>
+        <div class="col-md-3"><select id="conv_from" class="form-select"><option>GNF</option><option>USD</option><option>EUR</option><option>XOF</option></select></div>
+        <div class="col-md-3"><select id="conv_to" class="form-select"><option>USD</option><option>EUR</option><option>XOF</option><option>GNF</option></select></div>
+        <div class="col-md-2"><button class="btn btn-primary w-100" onclick="convertCurrency()">Convertir</button></div>
+      </div>
+
+      <div class="row mt-3">
+        <div class="col-md-6"><div class="card-ghost p-3"><div class="small-muted">Résultat</div><div id="conv_result" class="fs-5 mt-2">—</div></div></div>
+        <div class="col-md-6"><label class="small-muted">Taux manuel</label><input id="manual_rate" class="form-control" placeholder="Ex: 0.000051 pour USD"></div>
+      </div>
+    </section>
+
+    <!-- EXPORT / IMPORT -->
+    <section id="exports" class="card-ghost mt-3" style="display:none">
+      <h5>Sauvegarde & export</h5>
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="btn btn-outline-secondary" onclick="exportAllJSON()">Exporter (JSON)</button>
+        <button class="btn btn-outline-secondary" onclick="importJSONPrompt()">Importer (JSON)</button>
+        <button class="btn btn-outline-secondary" onclick="exportAllCSV()">Exporter CSV (produits / clients)</button>
+        <button class="btn btn-outline-danger" onclick="clearAllData()">Vider toutes les données</button>
+      </div>
+      <p class="small-muted mt-3">Note : sauvegarde locale — pour stocker en ligne il faudra connecter Firebase / backend (option future).</p>
+    </section>
+  </main>
+
+  <!-- Modals -->
+  <div class="modal fade" id="modalProduct" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Produit</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <input id="m_p_id" type="hidden">
+      <label class="small-muted">Nom</label><input id="m_p_nom" class="form-control mb-2">
+      <label class="small-muted">Code</label><input id="m_p_code" class="form-control mb-2">
+      <label class="small-muted">Type</label><input id="m_p_type" class="form-control mb-2">
+      <label class="small-muted">Dimensions</label><input id="m_p_dim" class="form-control mb-2">
+      <label class="small-muted">Prix vente (GNF)</label><input id="m_p_prix" class="form-control mb-2" type="number">
+      <label class="small-muted">Quantité</label><input id="m_p_qte" class="form-control mb-2" type="number">
+    </div>
+    <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn btn-primary" onclick="saveProductModal()">Enregistrer</button></div>
+  </div></div></div>
+
+  <div class="modal fade" id="modalClient" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Client</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <label class="small-muted">Nom</label><input id="m_c_nom" class="form-control mb-2">
+      <label class="small-muted">Téléphone</label><input id="m_c_tel" class="form-control mb-2">
+      <label class="small-muted">Adresse</label><input id="m_c_addr" class="form-control mb-2">
+    </div>
+    <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button class="btn btn-primary" onclick="saveClientModal()">Enregistrer</button></div>
+  </div></div></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    /*******************************
+     *  STOCKAGE LOCAL (localStorage)
+     *******************************/
+    const LS_KEYS = {
+      products: 'gm_products',
+      clients: 'gm_clients',
+      quotes: 'gm_quotes',
+      conversions: 'gm_conversions',
+      logs: 'gm_logs'
+    };
+
+    function saveLS(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+    function loadLS(key){ try{ return JSON.parse(localStorage.getItem(key) || '[]'); }catch(e){ return []; } }
+
+    // initial load variables
+    let products = loadLS(LS_KEYS.products);
+    let clients = loadLS(LS_KEYS.clients);
+    let quotes = loadLS(LS_KEYS.quotes);
+    let conversions = loadLS(LS_KEYS.conversions);
+    let logs = loadLS(LS_KEYS.logs);
+
+    function pushLog(action, details = {}) {
+      const entry = { ts: new Date().toISOString(), action, details };
+      logs.unshift(entry);
+      if (logs.length>200) logs.pop();
+      saveLS(LS_KEYS.logs, logs);
+      renderLogs();
+    }
+
+    function renderLogs() {
+      const el = document.getElementById('recentLogs');
+      el.innerHTML = logs.slice(0,50).map(l=>`<div style="padding:6px 0;border-bottom:1px dashed #f1f5f9"><b>${l.action}</b> <div class="small-muted">${new Date(l.ts).toLocaleString()}</div><div class="small-muted">${JSON.stringify(l.details||{})}</div></div>`).join('');
+    }
+
+    function clearLogs(){ if(!confirm('Vider les logs ?')) return; logs=[]; saveLS(LS_KEYS.logs, logs); renderLogs(); }
+
+    /*******************************
+     *  DASHBOARD / CHART
+     *******************************/
+    function updateStats(){
+      document.getElementById('stat_prod').innerText = products.length;
+      document.getElementById('stat_clients').innerText = clients.length;
+      const totalDevis = quotes.reduce((s,q)=>s + (Number(q.total)||0), 0);
+      document.getElementById('stat_devis').innerText = totalDevis.toLocaleString();
+    }
+
+    // chart CA (by month)
+    let caChart = null;
+    function renderCAChart(){
+      // build monthly totals from quotes
+      const months = Array.from({length:12}, (_,i)=>new Date(new Date().getFullYear(), i, 1).toLocaleString('fr-FR', {month:'short'}));
+      const totals = new Array(12).fill(0);
+      quotes.forEach(q=>{
+        const d = new Date(q.createdAt || q.ts || new Date());
+        const m = d.getMonth();
+        totals[m] += Number(q.total || 0);
+      });
+      const ctx = document.getElementById('chartCA').getContext('2d');
+      if(caChart) caChart.destroy();
+      caChart = new Chart(ctx, {
+        type:'bar',
+        data:{ labels: months, datasets:[{ label:'GNF', data:totals, backgroundColor:'rgba(11,99,165,0.9)' }] },
+        options:{ plugins:{ legend:{display:false} }, responsive:true }
+      });
+    }
+
+    /*******************************
+     *  PRODUITS CRUD (local)
+     *******************************/
+    function renderProducts(){
+      const tbody = document.getElementById('tblProducts');
+      tbody.innerHTML = '';
+      products.forEach(p=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td><b>${escapeHtml(p.nom)}</b><div class="small-muted">${escapeHtml(p.code||'')}</div></td>
+                        <td>${escapeHtml(p.type||'')}</td>
+                        <td>${escapeHtml(p.dimensions||'')}</td>
+                        <td>${(Number(p.prixVente)||0).toLocaleString()}</td>
+                        <td>${Number(p.quantite)||0}</td>
+                        <td class="text-end">
+                          <button class="btn btn-sm btn-outline-primary me-1" onclick='openProductModal(${JSON.stringify(p).replace(/'/g,"\\'")})'><i class="fa fa-pen"></i></button>
+                          <button class="btn btn-sm btn-outline-danger" onclick="deleteProduct('${p.id}')"><i class="fa fa-trash"></i></button>
+                        </td>`;
+        tbody.appendChild(tr);
+      });
+      updateStats();
+    }
+
+    function openProductModal(prod=null){
+      if(prod){
+        document.getElementById('m_p_id').value = prod.id;
+        document.getElementById('m_p_nom').value = prod.nom||'';
+        document.getElementById('m_p_code').value = prod.code||'';
+        document.getElementById('m_p_type').value = prod.type||'';
+        document.getElementById('m_p_dim').value = prod.dimensions||'';
+        document.getElementById('m_p_prix').value = prod.prixVente||0;
+        document.getElementById('m_p_qte').value = prod.quantite||0;
+      } else {
+        ['m_p_id','m_p_nom','m_p_code','m_p_type','m_p_dim','m_p_prix','m_p_qte'].forEach(id=>document.getElementById(id).value='');
+      }
+      new bootstrap.Modal(document.getElementById('modalProduct')).show();
+    }
+
+    function saveProductModal(){
+      const id = document.getElementById('m_p_id').value || null;
+      const payload = {
+        id: id || 'p_'+Date.now(),
+        nom: document.getElementById('m_p_nom').value.trim(),
+        code: document.getElementById('m_p_code').value.trim(),
+        type: document.getElementById('m_p_type').value.trim(),
+        dimensions: document.getElementById('m_p_dim').value.trim(),
+        prixVente: Number(document.getElementById('m_p_prix').value||0),
+        quantite: Number(document.getElementById('m_p_qte').value||0),
+        updatedAt: new Date().toISOString()
+      };
+      if(!payload.nom){ alert('Nom requis'); return; }
+      if(id){
+        products = products.map(p => p.id===id ? payload : p);
+        pushLog('update_product', payload);
+      } else {
+        products.unshift(payload);
+        pushLog('create_product', payload);
+      }
+      saveLS(LS_KEYS.products, products);
+      renderProducts();
+      bootstrap.Modal.getInstance(document.getElementById('modalProduct')).hide();
+    }
+
+    function deleteProduct(id){
+      if(!confirm('Supprimer ce produit ?')) return;
+      products = products.filter(p=>p.id!==id);
+      saveLS(LS_KEYS.products, products);
+      renderProducts();
+      pushLog('delete_product', { id });
+    }
+
+    /*******************************
+     *  CLIENTS CRUD (local)
+     *******************************/
+    function renderClients(){
+      const tbody = document.getElementById('tblClients');
+      const sel = document.getElementById('quote_client');
+      tbody.innerHTML = ''; sel.innerHTML = '<option value="">-- Aucun --</option>';
+      clients.forEach(c=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHtml(c.nom)}</td><td>${escapeHtml(c.tel||'')}</td><td>${escapeHtml(c.addr||'')}</td><td class="text-end"><button class="btn btn-sm btn-outline-danger" onclick="deleteClient('${c.id}')"><i class="fa fa-trash"></i></button></td>`;
+        tbody.appendChild(tr);
+        const opt = document.createElement('option'); opt.value = c.id; opt.textContent = c.nom + (c.tel? ' • '+c.tel : '');
+        sel.appendChild(opt);
+      });
+      updateStats();
+    }
+
+    function openClientModal(c=null){
+      if(c){ document.getElementById('m_c_nom').value=c.nom||''; document.getElementById('m_c_tel').value=c.tel||''; document.getElementById('m_c_addr').value=c.addr||''; }
+      else { ['m_c_nom','m_c_tel','m_c_addr'].forEach(id=>document.getElementById(id).value=''); }
+      new bootstrap.Modal(document.getElementById('modalClient')).show();
+    }
+
+    function saveClientModal(){
+      const doc = { id: 'c_'+Date.now(), nom: document.getElementById('m_c_nom').value.trim(), tel: document.getElementById('m_c_tel').value.trim(), addr: document.getElementById('m_c_addr').value.trim(), createdAt: new Date().toISOString() };
+      if(!doc.nom){ alert('Nom requis'); return; }
+      clients.unshift(doc);
+      saveLS(LS_KEYS.clients, clients);
+      renderClients();
+      pushLog('create_client', doc);
+      bootstrap.Modal.getInstance(document.getElementById('modalClient')).hide();
+    }
+
+    function deleteClient(id){
+      if(!confirm('Supprimer client ?')) return;
+      clients = clients.filter(c=>c.id!==id);
+      saveLS(LS_KEYS.clients, clients);
+      renderClients();
+      pushLog('delete_client', { id });
+    }
+
+    /*******************************
+     *  DEVIS (local)
+     *******************************/
+    let quoteLines = [];
+    function addQuoteLine(){ quoteLines.push({ productId:'', qty:1, price:0 }); renderQuoteLines(); }
+    function removeQuoteLine(i){ quoteLines.splice(i,1); renderQuoteLines(); }
+    function renderQuoteLines(){
+      const container = document.getElementById('quote_lines'); container.innerHTML='';
+      quoteLines.forEach((l,i)=>{
+        const prodOptions = products.map(p=>`<option value="${p.id}" ${p.id===l.productId?'selected':''}>${escapeHtml(p.nom)}</option>`).join('');
+        const div = document.createElement('div');
+        div.className='d-flex gap-2 mb-2';
+        div.innerHTML = `<select class="form-select" id="ql_prod_${i}" style="flex:2"><option value="">-- produit --</option>${prodOptions}</select>
+                         <input class="form-control" id="ql_qty_${i}" style="max-width:120px" type="number" value="${l.qty}">
+                         <input class="form-control" id="ql_price_${i}" style="max-width:150px" value="${l.price}">
+                         <button class="btn btn-outline-danger" onclick="removeQuoteLine(${i})"><i class="fa fa-trash"></i></button>`;
+        container.appendChild(div);
+        document.getElementById(`ql_prod_${i}`).onchange = (e)=>{
+          const pid = e.target.value; const p = products.find(x=>x.id===pid);
+          quoteLines[i].productId = pid; quoteLines[i].price = p ? (p.prixVente||0) : 0; renderQuoteLines();
+        };
+        document.getElementById(`ql_qty_${i}`).oninput = (e)=>{ quoteLines[i].qty = Number(e.target.value||0); renderQuotePreview(); };
+        document.getElementById(`ql_price_${i}`).oninput = (e)=>{ quoteLines[i].price = Number(e.target.value||0); renderQuotePreview(); };
+      });
+      renderQuotePreview();
+    }
+
+    function renderQuotePreview(){
+      const preview = document.getElementById('quote_preview_content'); let html=''; let total=0;
+      quoteLines.forEach(l=>{
+        const p = products.find(x=>x.id===l.productId) || {};
+        const name = p.nom || '—';
+        const lineTotal = (Number(l.price)||0) * (Number(l.qty)||0);
+        total += lineTotal;
+        html += `<div class="d-flex justify-content-between"><div><b>${escapeHtml(name)}</b><div class="small-muted">${escapeHtml(p.code||'')}</div></div><div>${(Number(l.qty)||0)} × ${(Number(l.price)||0).toLocaleString()} = ${lineTotal.toLocaleString()} GNF</div></div><hr>`;
+      });
+      preview.innerHTML = html || '<div class="small-muted">Aucune ligne</div>';
+      document.getElementById('quote_total').innerText = total.toLocaleString();
+    }
+
+    function saveQuote(){
+      const clientId = document.getElementById('quote_client').value || null;
+      const total = Number((document.getElementById('quote_total').innerText||'0').replace(/,/g,'')) || 0;
+      const data = { id: 'q_'+Date.now(), clientId, lines: JSON.parse(JSON.stringify(quoteLines)), total, createdAt: new Date().toISOString() };
+      quotes.unshift(data);
+      saveLS(LS_KEYS.quotes, quotes);
+      pushLog('create_quote', data);
+      alert('Devis enregistré localement');
+      // reset
+      quoteLines = []; addQuoteLine();
+      renderQuotes(); renderCAChart();
+    }
+
+    function previewPDF(){
+      const clientId=document.getElementById('quote_client').value; const client=clients.find(c=>c.id===clientId);
+      const title = `Devis - ${client ? client.nom : ''} - ${new Date().toLocaleString()}`;
+      const content = document.createElement('div'); content.style.padding='20px'; content.style.fontFamily='Arial';
+      content.innerHTML = `<h2>${escapeHtml(title)}</h2><div><b>Client:</b> ${escapeHtml(client ? client.nom : '—')}</div><div style="margin-top:12px">${document.getElementById('quote_preview_content').innerHTML}</div><h3 style="margin-top:10px">Total : ${document.getElementById('quote_total').innerText} GNF</h3><p class="small-muted">GUIMETRA Construction</p>`;
+      html2pdf().from(content).set({margin:10, filename:`devis-${Date.now()}.pdf`}).save();
+    }
+
+    function renderQuotes(){ /* not a table, but update dashboard */ updateStats(); }
+
+    /*******************************
+     *  Convertisseur
+     *******************************/
+    async function convertCurrency(){
+      const amount = Number(document.getElementById('conv_amount').value || 0);
+      const from = document.getElementById('conv_from').value;
+      const to = document.getElementById('conv_to').value;
+      if(!amount){ alert('Saisis un montant'); return; }
+      try{
+        const r = await fetch(`https://api.exchangerate.host/convert?from=${from}&to=${to}&amount=${amount}`);
+        const d = await r.json();
+        if(d && d.result!=null){
+          document.getElementById('conv_result').innerText = `${Number(d.result).toLocaleString()} ${to}`;
+          const entry = { montant: amount, from, to, resultat: d.result, mode:'api', ts:new Date().toISOString() };
+          conversions.unshift(entry); saveLS(LS_KEYS.conversions, conversions); pushLog('conversion', entry);
+          return;
+        }
+        throw new Error('no result');
+      }catch(e){
+        const manual = Number(document.getElementById('manual_rate').value || 0);
+        if(manual){
+          const res = amount * manual;
+          document.getElementById('conv_result').innerText = `${res.toLocaleString()} ${to} (manuel)`;
+          const entry = { montant: amount, from, to, resultat: res, mode:'manuel', ts:new Date().toISOString() };
+          conversions.unshift(entry); saveLS(LS_KEYS.conversions, conversions); pushLog('conversion', entry);
+          return;
+        }
+        document.getElementById('conv_result').innerText = 'Conversion impossible (API ou taux manuel requis)';
+      }
+    }
+
+    /*******************************
+     *  M2 calc
+     *******************************/
+    function calcSheets(){
+      const s = Number(document.getElementById('m2_val').value || 0);
+      const per = Number(document.getElementById('sheet_area').value || 0);
+      if(!s || !per){ document.getElementById('m2_result').innerText = 'Remplis les deux valeurs'; return; }
+      const nb = Math.ceil(s / per);
+      document.getElementById('m2_result').innerText = `Il faut ${nb} feuilles (arrondi supérieur).`;
+      pushLog('calc_m2', { surface:s, per, result:nb });
+    }
+
+    /*******************************
+     *  EXPORT / IMPORT
+     *******************************/
+    function exportAllJSON(){
+      const data = { products, clients, quotes, conversions, logs };
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `guimetra-backup-${Date.now()}.json`; a.click(); URL.revokeObjectURL(url);
+      pushLog('export_json', {});
+    }
+
+    function importJSONPrompt(){
+      const input = document.createElement('input'); input.type='file'; input.accept='application/json';
+      input.onchange = (e)=> {
+        const f = e.target.files[0];
+        if(!f) return;
+        const reader = new FileReader();
+        reader.onload = ()=> {
+          try{
+            const obj = JSON.parse(reader.result);
+            if(obj.products) products = obj.products;
+            if(obj.clients) clients = obj.clients;
+            if(obj.quotes) quotes = obj.quotes;
+            if(obj.conversions) conversions = obj.conversions;
+            if(obj.logs) logs = obj.logs;
+            saveLS(LS_KEYS.products, products);
+            saveLS(LS_KEYS.clients, clients);
+            saveLS(LS_KEYS.quotes, quotes);
+            saveLS(LS_KEYS.conversions, conversions);
+            saveLS(LS_KEYS.logs, logs);
+            renderProducts(); renderClients(); renderCAChart(); renderLogs();
+            alert('Import OK');
+            pushLog('import_json', {});
+          }catch(err){ alert('Fichier JSON invalide'); }
+        };
+        reader.readAsText(f);
+      };
+      input.click();
+    }
+
+    function exportAllCSV(){
+      // products CSV
+      if(products.length===0){ alert('Aucun produit'); return; }
+      const rows = [['nom','code','type','dimensions','prixVente','quantite'], ...products.map(p=>[p.nom,p.code,p.type,p.dimensions,p.prixVente,p.quantite])];
+      const csv = rows.map(r=>r.map(c=>`"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], {type:'text/csv'}); const url = URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download='produits.csv'; a.click(); URL.revokeObjectURL(url); pushLog('export_csv', {});
+    }
+
+    function clearAllData(){
+      if(!confirm('Vider toutes les données locales ?')) return;
+      products=[]; clients=[]; quotes=[]; conversions=[]; logs=[];
+      saveLS(LS_KEYS.products, products); saveLS(LS_KEYS.clients, clients); saveLS(LS_KEYS.quotes, quotes); saveLS(LS_KEYS.conversions, conversions); saveLS(LS_KEYS.logs, logs);
+      renderProducts(); renderClients(); renderCAChart(); renderLogs();
+      alert('Données vidées');
+    }
+
+    /*******************************
+     *  UTIL
+     *******************************/
+    function escapeHtml(text=''){ return String(text||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    /*******************************
+     *  NAV handling
+     *******************************/
+    document.querySelectorAll('.nav-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        const tgt = btn.dataset.target;
+        document.querySelectorAll('main section').forEach(s=>s.style.display='none');
+        document.getElementById(tgt).style.display = 'block';
+        // small render triggers
+        if(tgt==='produits') renderProducts();
+        if(tgt==='clients') renderClients();
+        if(tgt==='devis'){ renderQuoteLines(); renderClients(); renderProducts(); }
+        if(tgt==='dashboard'){ renderCAChart(); renderLogs(); updateStats(); }
+      });
+    });
+
+    /*******************************
+     *  INIT
+     *******************************/
+    function init(){
+      // ensure arrays loaded
+      products = loadLS(LS_KEYS.products);
+      clients = loadLS(LS_KEYS.clients);
+      quotes = loadLS(LS_KEYS.quotes);
+      conversions = loadLS(LS_KEYS.conversions);
+      logs = loadLS(LS_KEYS.logs);
+      renderProducts(); renderClients(); renderCAChart(); renderLogs(); updateStats();
+      // default: dashboard
+      document.querySelector('.nav-btn[data-target="dashboard"]').click();
+      // add initial line for quotes
+      quoteLines=[];
+      addQuoteLine();
+    }
+
+    // initialize on load
+    window.addEventListener('DOMContentLoaded', init);
+
+    /*******************************
+     *  Optional: Firebase (commenté)
+     *
+     *  Si un jour tu veux réactiver Firestore,
+     *  ajoute config Firebase ici et change les
+     *  fonctions saveLS / loadLS pour appeler Firestore.
+     *
+     *  Exemple (modular):
+     *
+     *  // <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+     *  // <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+     *  const firebaseConfig = { apiKey: "...", authDomain: "...", projectId: "...", ... };
+     *  firebase.initializeApp(firebaseConfig);
+     *  const db = firebase.firestore();
+     *
+     *  // puis remplacer saveLS / loadLS par des appels Firestore.
+     *******************************/
+  </script>
+</body>
+</html>
